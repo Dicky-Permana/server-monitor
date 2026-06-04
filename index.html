@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Server Monitoring</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    background:#4BB8FA;
+    color:#0f172a;
+    font-family:'Segoe UI',sans-serif;
+    padding:30px;
+}
+
+h1{
+    text-align:center;
+    font-size:64px;
+    color:white;
+    margin-bottom:10px;
+}
+
+.subtitle{
+    text-align:center;
+    color:white;
+    font-size:20px;
+    opacity:.9;
+    margin-bottom:40px;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:20px;
+}
+
+.card{
+    background:white;
+    border-radius:20px;
+    padding:22px;
+    box-shadow:
+    0 10px 30px rgba(0,0,0,.1);
+}
+
+.card h2{
+    font-size:13px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:#64748b;
+    margin-bottom:15px;
+}
+
+.value{
+    font-size:24px;
+    font-weight:700;
+    color:#0f172a;
+    line-height:1.4;
+}
+
+.online{
+    color:#10b981;
+}
+
+.offline{
+    color:#ef4444;
+}
+
+.bar{
+    width:100%;
+    height:10px;
+    background:#e2e8f0;
+    border-radius:999px;
+    overflow:hidden;
+    margin-top:15px;
+}
+
+.fill{
+    height:100%;
+    width:0%;
+    background:#5DF8D8;
+    transition:.4s;
+}
+
+.card-chart{
+    min-height:280px;
+}
+
+.card-chart canvas{
+    height:180px !important;
+}
+
+.span-2{
+    grid-column:span 2;
+}
+
+.span-4{
+    grid-column:span 4;
+}
+
+@media(max-width:1200px){
+    .grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+}
+
+@media(max-width:768px){
+    .grid{
+        grid-template-columns:1fr;
+    }
+
+    .span-2,
+    .span-4{
+        grid-column:auto;
+    }
+}
+
+</style>
+</head>
+<body>
+
+<h1>🚀 Server Monitoring</h1>
+<p class="subtitle">Ubuntu Server Dashboard</p>
+
+<div class="grid">
+
+<div class="card">
+<h2>Hostname</h2>
+<div id="hostname" class="value"></div>
+</div>
+
+<div class="card">
+<h2>IP Address</h2>
+<div id="ip" class="value"></div>
+</div>
+
+<div class="card span-2">
+<h2>Operating System</h2>
+<div id="os" class="value"></div>
+</div>
+
+<div class="card">
+<h2>CPU</h2>
+<div id="cpu" class="value"></div>
+<div class="bar">
+<div id="cpu-bar" class="fill"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>RAM</h2>
+<div id="ram" class="value"></div>
+<div class="bar">
+<div id="ram-bar" class="fill"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Disk</h2>
+<div id="disk" class="value"></div>
+<div class="bar">
+<div id="disk-bar" class="fill"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Load Average</h2>
+<div id="load" class="value"></div>
+</div>
+
+<div class="card">
+<h2>Nginx</h2>
+<div id="nginx" class="value"></div>
+</div>
+
+<div class="card">
+<h2>Docker</h2>
+<div id="docker" class="value"></div>
+</div>
+
+<div class="card">
+<h2>Internet</h2>
+<div id="internet" class="value"></div>
+</div>
+
+<div class="card">
+<h2>Status</h2>
+<div id="server-status" class="value online"></div>
+</div>
+
+<div class="card">
+<h2>Users Online</h2>
+<div id="users" class="value"></div>
+</div>
+
+<div class="card span-2">
+<h2>Uptime</h2>
+<div id="uptime" class="value"></div>
+</div>
+
+<div class="card span-2">
+<h2>Running Containers</h2>
+<div id="container-list" class="value" style="font-size:18px"></div>
+</div>
+
+<div class="card">
+<h2>Kernel</h2>
+<div id="kernel" class="value"></div>
+</div>
+
+<div class="card">
+<h2>Architecture</h2>
+<div id="arch" class="value"></div>
+</div>
+
+<div class="card card-chart span-2">
+<h2>CPU History</h2>
+<canvas id="cpuChart"></canvas>
+</div>
+
+<div class="card">
+<h2>RAM Usage</h2>
+<canvas id="ramPie"></canvas>
+</div>
+
+<div class="card">
+<h2>Disk Usage</h2>
+<canvas id="diskPie"></canvas>
+</div>
+
+<div class="card card-chart span-2">
+<h2>RAM History</h2>
+<canvas id="ramHistoryChart"></canvas>
+</div>
+
+<div class="card card-chart span-2">
+<h2>Disk History</h2>
+<canvas id="diskHistoryChart"></canvas>
+</div>
+
+<div class="card">
+<h2>Last Update</h2>
+<div id="last-update" class="value"></div>
+</div>
+
+<div class="card">
+<h2>Next Refresh</h2>
+<div id="countdown" class="value">5</div>
+</div>
+
+</div>
+
+<script>
+
+const cpuHistory = [];
+const cpuLabels = [];
+
+const ramHistory = [];
+const ramLabels = [];
+
+const diskHistory = [];
+const diskLabels = [];
+
+/* CPU CHART */
+const cpuChart = new Chart(
+    document.getElementById('cpuChart'),
+    {
+        type: 'line',
+        data: {
+            labels: cpuLabels,
+            datasets: [{
+                label: 'CPU Usage %',
+                data: cpuHistory,
+                borderColor: '#22c55e',
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: false,
+            scales: {
+                y: {
+                    min: 0,
+                    max: 100
+                }
+            }
+        }
+    }
+);
+
+/* RAM HISTORY */
+const ramChart = new Chart(
+    document.getElementById('ramHistoryChart'),
+    {
+        type: 'line',
+        data: {
+            labels: ramLabels,
+            datasets: [{
+                label: 'RAM Usage %',
+                data: ramHistory,
+                borderColor: '#f59e0b',
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: false,
+            scales: {
+                y: {
+                    min: 0,
+                    max: 100
+                }
+            }
+        }
+    }
+);
+
+/* DISK HISTORY */
+const diskChart = new Chart(
+    document.getElementById('diskHistoryChart'),
+    {
+        type: 'line',
+        data: {
+            labels: diskLabels,
+            datasets: [{
+                label: 'Disk Usage %',
+                data: diskHistory,
+                borderColor: '#3b82f6',
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: false,
+            scales: {
+                y: {
+                    min: 0,
+                    max: 100
+                }
+            }
+        }
+    }
+);
+
+/* RAM PIE */
+const ramPie = new Chart(
+    document.getElementById('ramPie'),
+    {
+        type:'doughnut',
+        data:{
+            labels:['Used','Free'],
+            datasets:[{
+                data:[0,100],
+                backgroundColor:[
+                    '#22c55e',
+                    '#374151'
+                ],
+                borderWidth:0
+            }]
+        }
+    }
+);
+
+/* DISK PIE */
+const diskPie = new Chart(
+    document.getElementById('diskPie'),
+    {
+        type:'doughnut',
+        data:{
+            labels:['Used','Free'],
+            datasets:[{
+                data:[0,100],
+                backgroundColor:[
+                    '#3b82f6',
+                    '#374151'
+                ],
+                borderWidth:0
+            }]
+        }
+    }
+);
+
+let counter = 5;
+
+setInterval(() => {
+
+    counter--;
+
+    if(counter <= 0){
+        counter = 5;
+    }
+
+    const cd = document.getElementById("countdown");
+
+    if(cd){
+        cd.innerText = counter + "s";
+    }
+
+},1000);
+
+function setBarColor(id,value){
+
+    let color = "#22c55e";
+
+    if(value > 50){
+        color = "#f59e0b";
+    }
+
+    if(value > 80){
+        color = "#ef4444";
+    }
+
+    document.getElementById(id).style.background = color;
+}
+
+async function loadData(){
+
+    const res = await fetch('/stats.json');
+    const data = await res.json();
+
+    const ramUsed = parseInt(data.ram);
+    const diskUsed = parseInt(data.disk);
+
+    /* HISTORY */
+
+    ramHistory.push(ramUsed);
+    ramLabels.push(new Date().toLocaleTimeString());
+
+    diskHistory.push(diskUsed);
+    diskLabels.push(new Date().toLocaleTimeString());
+
+    cpuHistory.push(parseInt(data.cpu));
+    cpuLabels.push(new Date().toLocaleTimeString());
+
+    if(cpuHistory.length > 20){
+        cpuHistory.shift();
+        cpuLabels.shift();
+    }
+
+    if(ramHistory.length > 20){
+        ramHistory.shift();
+        ramLabels.shift();
+    }
+
+    if(diskHistory.length > 20){
+        diskHistory.shift();
+        diskLabels.shift();
+    }
+
+    cpuChart.update();
+    ramChart.update();
+    diskChart.update();
+
+    /* PIE */
+
+    ramPie.data.datasets[0].data = [
+        ramUsed,
+        100 - ramUsed
+    ];
+
+    diskPie.data.datasets[0].data = [
+        diskUsed,
+        100 - diskUsed
+    ];
+
+    ramPie.update();
+    diskPie.update();
+
+    /* TEXT */
+
+    document.getElementById('hostname').innerText = data.hostname;
+    document.getElementById('ip').innerText = data.ip;
+    document.getElementById('os').innerText = data.os;
+
+    document.getElementById('cpu').innerText = data.cpu + "%";
+    document.getElementById('ram').innerText = data.ram + "%";
+    document.getElementById('disk').innerText = data.disk;
+
+    document.getElementById('load').innerText = data.load;
+    document.getElementById('users').innerText = data.users;
+    document.getElementById('uptime').innerText = data.uptime;
+
+    document.getElementById('container-list').innerHTML =
+    data.containers
+        .split(',')
+        .map(x => '• ' + x)
+        .join('<br>');
+
+    if(document.getElementById('kernel')){
+        document.getElementById('kernel').innerText = data.kernel;
+    }
+
+    if(document.getElementById('arch')){
+        document.getElementById('arch').innerText = data.arch;
+    }
+
+    if(document.getElementById('internet')){
+        document.getElementById('internet').innerText = data.internet;
+    }
+
+    if(document.getElementById('containers')){
+        document.getElementById('containers').innerText = data.containers;
+    }
+
+    if(document.getElementById('last-update')){
+        document.getElementById('last-update').innerText =
+            new Date().toLocaleTimeString();
+    }
+
+    /* NGINX */
+
+    const nginx = document.getElementById('nginx');
+
+    nginx.innerText = data.nginx;
+
+    if(data.nginx.includes("Online")){
+        nginx.className = "value online";
+    }else{
+        nginx.className = "value offline";
+    }
+
+    /* DOCKER */
+
+    const docker = document.getElementById('docker');
+
+    docker.innerText = data.docker;
+
+    if(data.docker.includes("Online")){
+        docker.className = "value online";
+    }else{
+        docker.className = "value offline";
+    }
+
+    /* STATUS */
+
+    const status = document.getElementById('server-status');
+
+    if(status){
+
+        if(
+    parseInt(data.cpu) > 80 ||
+    parseInt(data.ram) > 80 ||
+    parseInt(data.disk) > 90
+){
+    status.innerText = "Warning";
+    status.className = "value offline";
+
+    document.title = "🚨 ALERT SERVER";
+}else{
+    status.innerText = "Healthy";
+    status.className = "value online";
+
+    document.title = "🚀 Server Monitoring";
+}
+    }
+
+    /* BARS */
+
+    document.getElementById('cpu-bar').style.width =
+        data.cpu + "%";
+
+    document.getElementById('ram-bar').style.width =
+        data.ram + "%";
+
+    document.getElementById('disk-bar').style.width =
+        parseInt(data.disk) + "%";
+
+    setBarColor('cpu-bar', parseInt(data.cpu));
+    setBarColor('ram-bar', parseInt(data.ram));
+    setBarColor('disk-bar', parseInt(data.disk));
+}
+
+loadData();
+setInterval(loadData,5000);
+
+</script>
+
+</body>
+</html>

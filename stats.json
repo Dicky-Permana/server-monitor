@@ -1,0 +1,17 @@
+{
+  "hostname":"mikis",
+  "ip":"10.0.2.15",
+  "os":"Ubuntu 24.04.4 LTS",
+  "cpu":"12",
+  "ram":"51",
+  "disk":"50%",
+  "uptime":"up 5 hours, 52 minutes",
+  "load":" 0.26",
+  "users":"1",
+  "nginx":"Online",
+  "docker":"Online",
+  "kernel":"6.8.0-124-generic",
+  "arch":"x86_64",
+  "internet":"Online",
+  "containers":"phpmyadmin-compose,mysql-compose"
+}
